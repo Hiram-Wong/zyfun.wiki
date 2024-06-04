@@ -1,0 +1,924 @@
+# 搭建
+
+个人小水管机器，服务器流量有限，请勿频繁拉取，不然随时拉闸！！！
+
+如下一键脚本仅支持 Linux 环境下执行，不支持手机~_~
+
+:::info hipy涉及相关项目信息
+前端: https://github.com/hjdhnx/hipy-ui
+
+后端: https://github.com/hjdhnx/hipy-server
+
+嗅探器: https://github.com/hjdhnx/hipy-sniffer
+:::
+
+## 1. 服务器推荐
+
+### 1.1 腾讯云
+
+> [点我前往购买](https://cloud.tencent.com/act/cps/redirect?redirect=5990&cps_key=712918d588b7c6ff89505b809214ecd8&from=console)2核2G4M云服务器新老同享99元/年，续费同价。
+
+![腾讯云](/ad/tencent.png)
+
+### 1.2 阿里云
+
+> [点我前往购买](https://www.aliyun.com/daily-act/ecs/activity_selection?source=5176.11533457&userCode=hlco4dmi)免费试用，上云必买必续新老同享99元/年。
+
+![阿里云](/ad/aliyun.png)
+
+## 2. 默认账号密码
+
+| 角色   | 用户名   | 密码    |
+|--------|--------|----------|
+| 管理员  | admin  | admin123 |
+| 运维员  | opt    | opt123   |
+| 普通用户| user   | 123456   |
+| 道长    | hjdhnx | 123456   |
+
+## 3. 一键安装脚本
+
+耐心等待安装过程完成，实测1MB带宽2h2g机器全过程需20分钟
+
+> 中途退出安装请删除安装目录后重新运行脚本[默认路径: /data/hipy]
+
+```bash
+bash -c "$(curl -fsSLk https://zy.catni.cn/release/latest/setup.sh)"
+```
+
+::: details 点我查看脚本内容，便于代码审计
+```bash
+#!/bin/bash
+
+echo "
+  _       _                 
+ | |     (_)                
+ | |__    _   _ __    _   _ 
+ | '_ \  | | | '_ \  | | | |
+ | | | | | | | |_) | | |_| |
+ |_| |_| |_| | .__/   \__, |
+             | |       __/ |
+             |_|      |___/ 
+"
+
+echo "相关项目信息：
+前端: https://github.com/hjdhnx/hipy-ui
+后端: https://github.com/hjdhnx/hipy-server
+桌面: https://github.com/Hiram-Wong/ZyPlayer
+教程: https://zy.catni.cn"
+
+echo -e "\033[33m[Hipy] 安装预计需半小时(取决于网络), 中途退出安装请删除安装目录后重新运行脚本[默认路径: /data/hipy]\033[0m"
+
+qrcode() {
+    echo
+
+    echo "█████████████████████████████"
+    echo "██ ▄▄▄▄▄ █▀▀ ▀▀   ▄█ ▄▄▄▄▄ ██"
+    echo "██ █   █ █▄▀█  █ ███ █   █ ██"
+    echo "██ █▄▄▄█ █ ▄▀██ ▀  █ █▄▄▄█ ██"
+    echo "██▄▄▄▄▄▄▄█ █ █▄█ █▄█▄▄▄▄▄▄▄██"
+    echo "██▄▄▀ ██▄ ▀▀██ ▄█▄ ▀ ▄▄█▄▄▀██"
+    echo "██▄▄ █▀█▄▄█▀▀█ ▀██▄ █▀ ██▄▄██"
+    echo "██▄▄▄▀▀█▄█ ▀▄▄  ██▄▀  █ ▀▄ ██"
+    echo "██▄▀▄▀▀ ▄▀▄ ▀ ▀▀▄█ ▀▀▄ █▄▀▄██"
+    echo "██▄▄█▄█▄▄▄▀▄█▀▀▄▀  ▄▄▄  ▄█▀██"
+    echo "██ ▄▄▄▄▄ █▄▄███▄▄  █▄█  ▀  ██"
+    echo "██ █   █ █▀█▀▄▀▄▄█▄▄▄   ▀████"
+    echo "██ █▄▄▄█ █▀███ ▀▄█▀▄█▄▄▀▄█▄██"
+    echo "██▄▄▄▄▄▄▄▀▄▄█▄▄██▄▄▄▄▄███▄▄██"
+    echo "█████████████████████████████"
+
+    echo
+    echo "QQ扫描上方二维码加入项目讨论组"
+}
+
+command_exists() {
+    command -v "$1" 2>&1
+}
+
+check_container_health() {
+    local container_name=$1
+    local max_retry=30
+    local retry=0
+    local health_status="unhealthy"
+    echo "Waiting for $container_name to be healthy"
+    while [[ "$health_status" == "unhealthy" && $retry -lt $max_retry ]]; do
+        health_status=$(docker inspect --format='{{.State.Health.Status}}' $container_name 2>/dev/null || echo 'unhealthy')
+        sleep 1
+        retry=$((retry+1))
+    done
+    if [[ "$health_status" == "unhealthy" ]]; then
+        abort "Container $container_name is unhealthy"
+    fi
+    echo "Container $container_name is healthy"
+}
+
+space_left() {
+    dir="$1"
+    while [ ! -d "$dir" ]; do
+        dir=`dirname "$dir"`;
+    done
+    echo `df -h "$dir" --output='avail' | tail -n 1`
+}
+
+start_docker() {
+    systemctl start docker && systemctl enable docker
+}
+
+confirm() {
+    echo -e -n "\033[34m[Hipy] $* \033[1;36m(Y/n)\033[0m"
+    read -n 1 -s opt
+
+    [[ "$opt" == $'\n' ]] || echo
+
+    case "$opt" in
+        'y' | 'Y' ) return 0;;
+        'n' | 'N' ) return 1;;
+        *) confirm "$1";;
+    esac
+}
+
+info() {
+    echo -e "\033[37m[Hipy] $*\033[0m"
+}
+
+warning() {
+    echo -e "\033[33m[Hipy] $*\033[0m"
+}
+
+abort() {
+    echo -e "\033[31m[Hipy] $*\033[0m"
+    exit 1
+}
+
+trap 'onexit' INT
+onexit() {
+    echo
+    abort "用户手动结束安装"
+}
+
+replace_domain() {
+    local directory="$1"
+    local old_domain="$2"
+    local new_domain="$3"
+
+    # 使用sed命令替换文件中的域名
+	sed -i "s#$old_domain#$new_domain#g" $(grep -rl "$old_domain" "$directory")
+	sed -i "s#^API_DOMAIN=.*\$#API_DOMAIN=$new_domain#" ".env"
+
+    info "域名已替换为: $new_domain"
+}
+
+# CPU ssse3 指令集检查
+support_ssse3=1
+lscpu | grep ssse3 > /dev/null 2>&1
+if [ $? -ne "0" ]; then
+    echo "not found info in lscpu"
+    support_ssse3=0
+fi
+
+cat /proc/cpuinfo | grep ssse3 > /dev/null 2>&1
+if [ $support_ssse3 -eq "0" -a $? -ne "0" ]; then
+    abort "hipy需要运行在支持 ssse3 指令集的 CPU 上，虚拟机请自行配置开启 CPU ssse3 指令集支持"
+fi
+
+hipy_path='/data/hipy'
+api_domain='http://172.23.0.3:5707/'
+
+if [ -z "$BASH" ]; then
+    abort "请用 bash 执行本脚本"
+fi
+
+if [ ! -t 0 ]; then
+    abort "STDIN 不是标准的输入设备"
+fi
+
+if [ "$#" -ne "0" ]; then
+    abort "当前脚本无需任何参数"
+fi
+
+if [ "$EUID" -ne "0" ]; then
+    abort "请以 root 权限运行"
+fi
+
+info "脚本调用方式确认正常"
+
+if [ -z `command_exists docker` ]; then
+    warning "缺少 Docker 环境"
+    if confirm "是否需要自动安装 Docker"; then
+        curl -sSLk https://get.docker.com/ | bash
+        if [ $? -ne "0" ]; then
+            abort "Docker 安装失败"
+        fi
+        info "Docker 安装完成"
+    else
+        abort "中止安装"
+    fi
+fi
+info "发现 Docker 环境: '`command -v docker`'"
+
+start_docker
+docker version > /dev/null 2>&1
+if [ $? -ne "0" ]; then
+    abort "Docker 服务工作异常"
+fi
+info "Docker 工作状态正常"
+
+compose_command="docker compose"
+if $compose_command version; then
+    info "发现 Docker Compose Plugin"
+else
+    warning "未发现 Docker Compose Plugin"
+    compose_command="docker-compose"
+    if [ -z `command_exists "docker-compose"` ]; then
+        warning "未发现 docker-compose 组件"
+        if confirm "是否需要自动安装 Docker Compose Plugin"; then
+            curl -sSLk https://get.docker.com/ | bash
+            if [ $? -ne "0" ]; then
+                abort "Docker Compose Plugin 安装失败"
+            fi
+            info "Docker Compose Plugin 安装完成"
+            compose_command="docker compose"
+        else
+            abort "中止安装"
+        fi
+    else
+        info "发现 docker-compose 组件: '`command -v docker-compose`'"
+    fi
+fi
+
+while true; do
+    echo -e -n "\033[34m[Hipy] hipy安装目录 (留空则为 '$hipy_path'): \033[0m"
+    read input_path
+    [[ -z "$input_path" ]] && input_path=$hipy_path
+
+    if [[ ! $input_path == /* ]]; then
+        warning "'$input_path' 不是合法的绝对路径"
+        continue
+    fi
+
+    if [ -f "$input_path" ] || [ -d "$input_path" ]; then
+        warning "'$input_path' 路径已经存在，请换一个"
+        continue
+    fi
+
+    hipy_path=$input_path
+
+    if confirm "目录 '$hipy_path' 当前剩余存储空间为 `space_left \"$hipy_path\"` ，hipy至少需要 5G，是否确定"; then
+        break
+    fi
+done
+
+mkdir -p "$hipy_path"
+if [ $? -ne "0" ]; then
+    abort "创建安装目录 '$hipy_path' 失败"
+fi
+info "创建安装目录 '$hipy_path' 成功"
+cd "$hipy_path"
+
+curl "https://zy.catni.cn/release/latest/compose.yaml" -sSLk -o compose.yaml
+
+if [ $? -ne "0" ]; then
+    abort "下载 compose.yaml 脚本失败"
+fi
+info "下载 compose.yaml 脚本成功"
+
+touch ".env"
+if [ $? -ne "0" ]; then
+    abort "创建 .env 脚本失败"
+fi
+info "创建 .env 脚本成功"
+
+echo "HIPY_DIR=$hipy_path" >> .env
+echo "FASTAPI_PORT=5707" >> .env
+echo "VUE_PORT=8707" >> .env
+echo "POSTGRES_PASSWORD=$(LC_ALL=C tr -dc A-Za-z0-9 </dev/urandom | head -c 32)" >> .env
+echo "REDIS_PASSWORD=$(LC_ALL=C tr -dc A-Za-z0-9 </dev/urandom | head -c 32)" >> .env
+echo "SUBNET_PREFIX=172.23.0" >> .env
+echo "API_DOMAIN=http://172.23.0.3:5707/" >> .env
+
+mkdir -p hipyTmp
+if [ $? -ne "0" ]; then
+    abort "创建 hipyTmp 临时目录失败"
+fi
+info "创建 hipyTmp 临时目录成功"
+
+info "即将开始拉取 sniffer 最新代码"
+curl "https://521github.com/hjdhnx/hipy-sniffer/archive/refs/heads/main.zip" -sSLk -o ./hipyTmp/sniffer.zip
+unzip -q ./hipyTmp/sniffer.zip -d ./hipyTmp/sniffer
+#arch=$(uname -m)
+#if [[ $arch == *"arm"* ]]; then
+	sed -i 's/"USE_CHROME": true,/"USE_CHROME": false,/g' ./hipyTmp/sniffer/hipy-sniffer-main/quart_config.json
+#fi
+mkdir -p resources/sniffer
+mv ./hipyTmp/sniffer/hipy-sniffer-main/* ./resources/sniffer
+touch "./resources/sniffer/nohup.out"
+
+info "即将开始拉取 server 最新代码"
+curl "https://521github.com/hjdhnx/hipy-server/archive/refs/heads/master.zip" -sSLk -o ./hipyTmp/server.zip
+unzip -q ./hipyTmp/server.zip -d ./hipyTmp/server
+mkdir -p resources/fastapi
+mv ./hipyTmp/server/hipy-server-master/app/* ./resources/fastapi
+curl "https://zy.catni.cn/release/latest/.env" -sSLk -o ./resources/fastapi/configs/.env
+
+info "即将开始拉取 vue 最新代码"
+curl "https://zy.catni.cn/release/latest/vue.zip" -sSLk -o ./hipyTmp/vue.zip
+unzip -q ./hipyTmp/vue.zip -d ./hipyTmp/vue
+mkdir -p resources/vue
+mv ./hipyTmp/vue/* resources/vue/
+
+while true; do
+    echo -e -n "\033[34m[Hipy] 是否自定义后端API域名 (留空则为 '$api_domain'): \033[0m"
+    read input_api_domain
+    [[ -z "$input_api_domain" ]] && input_api_domain=$api_domain
+	
+	if ! [[ $input_api_domain =~ ^https?://[^/]+/$ ]]; then
+        warning "'$input_api_domain' 不是合法的域名，必须以'http://'或'https://'开头，并以'/'结尾。"
+        continue
+    fi
+
+    if confirm "启用新后端域名:$input_api_domain，是否确定"; then
+		replace_domain "./resources/vue" "$api_domain" "$input_api_domain"
+        break
+    fi
+done
+
+
+info "即将开始下载 Docker 镜像"
+
+$compose_command up -d
+
+if [ $? -ne "0" ]; then
+    abort "启动 Docker 容器失败"
+fi
+
+qrcode
+
+check_container_health hipy-pg
+check_container_health hipy-fastapi
+sleep 1
+
+docker exec hipy-fastapi python3 initial_data.py > /dev/null 2>&1
+info "数据库初始化完成"
+
+CRON_COMMAND="*/30 * * * * docker restart hipy-sniffer"
+(crontab -l ; echo "$CRON_COMMAND") | crontab -
+info "嗅探器定时重启任务写入成功"
+
+warning "安装成功, 请访问以下地址访问控制台"
+warning "http://0.0.0.0:8707"
+warning "如需域名访问, 请自行使用 nginx 反向代理"
+```
+:::
+
+![一键搭建](/hipy/hipy-build.png)
+
+## 4. 一键升级脚本
+
+耐心等待升级过程完成, 实测1MB带宽2h2g机器全过程需2分钟。
+
+手动修改的容器参数更新完都会失效, 需再次手动修改。
+
+```bash
+bash -c "$(curl -fsSLk https://zy.catni.cn/release/latest/upgrade.sh)"
+```
+
+::: details 点我查看脚本内容，便于代码审计
+```bash
+#! /bin/bash
+
+echo "
+  _       _                 
+ | |     (_)                
+ | |__    _   _ __    _   _ 
+ | '_ \  | | | '_ \  | | | |
+ | | | | | | | |_) | | |_| |
+ |_| |_| |_| | .__/   \__, |
+             | |       __/ |
+             |_|      |___/ 
+"
+echo "相关项目信息：
+前端: https://github.com/hjdhnx/hipy-ui
+后端: https://github.com/hjdhnx/hipy-server
+桌面: https://github.com/Hiram-Wong/ZyPlayer
+教程: https://zy.catni.cn"
+
+echo -e "\033[33m[Hipy] 升级预计需 5 分钟(取决于网络), 使用该升级脚本前提必须使用配套的一键搭建\033[0m"
+
+
+qrcode() {
+    echo
+
+    echo "█████████████████████████████"
+    echo "██ ▄▄▄▄▄ █▀▀ ▀▀   ▄█ ▄▄▄▄▄ ██"
+    echo "██ █   █ █▄▀█  █ ███ █   █ ██"
+    echo "██ █▄▄▄█ █ ▄▀██ ▀  █ █▄▄▄█ ██"
+    echo "██▄▄▄▄▄▄▄█ █ █▄█ █▄█▄▄▄▄▄▄▄██"
+    echo "██▄▄▀ ██▄ ▀▀██ ▄█▄ ▀ ▄▄█▄▄▀██"
+    echo "██▄▄ █▀█▄▄█▀▀█ ▀██▄ █▀ ██▄▄██"
+    echo "██▄▄▄▀▀█▄█ ▀▄▄  ██▄▀  █ ▀▄ ██"
+    echo "██▄▀▄▀▀ ▄▀▄ ▀ ▀▀▄█ ▀▀▄ █▄▀▄██"
+    echo "██▄▄█▄█▄▄▄▀▄█▀▀▄▀  ▄▄▄  ▄█▀██"
+    echo "██ ▄▄▄▄▄ █▄▄███▄▄  █▄█  ▀  ██"
+    echo "██ █   █ █▀█▀▄▀▄▄█▄▄▄   ▀████"
+    echo "██ █▄▄▄█ █▀███ ▀▄█▀▄█▄▄▀▄█▄██"
+    echo "██▄▄▄▄▄▄▄▀▄▄█▄▄██▄▄▄▄▄███▄▄██"
+    echo "█████████████████████████████"
+
+    echo
+    echo "QQ扫描上方二维码加入项目讨论组"
+}
+
+command_exists() {
+    command -v "$1" 2>&1
+}
+
+check_container_health() {
+    local container_name=$1
+    local max_retry=30
+    local retry=0
+    local health_status="unhealthy"
+    echo "Waiting for $container_name to be healthy"
+    while [[ "$health_status" == "unhealthy" && $retry -lt $max_retry ]]; do
+        health_status=$(docker inspect --format='{{.State.Health.Status}}' $container_name 2>/dev/null || echo 'unhealthy')
+        sleep 1
+        retry=$((retry+1))
+    done
+    if [[ "$health_status" == "unhealthy" ]]; then
+        abort "Container $container_name is unhealthy"
+    fi
+    echo "Container $container_name is healthy"
+}
+
+space_left() {
+    dir="$1"
+    while [ ! -d "$dir" ]; do
+        dir=$(dirname "$dir")
+    done
+    echo $(df -h "$dir" --output='avail' | tail -n 1)
+}
+
+confirm() {
+    echo -e -n "\033[34m[Hipy] $* \033[1;36m(Y/n)\033[0m"
+    read -n 1 -s opt
+
+    [[ "$opt" == $'\n' ]] || echo
+
+    case "$opt" in
+    'y' | 'Y') return 0 ;;
+    'n' | 'N') return 1 ;;
+    *) confirm "$1" ;;
+    esac
+}
+
+info() {
+    echo -e "\033[37m[Hipy] $*\033[0m"
+}
+
+warning() {
+    echo -e "\033[33m[Hipy] $*\033[0m"
+}
+
+abort() {
+    qrcode
+    echo -e "\033[31m[Hipy] $*\033[0m"
+    exit 1
+}
+
+trap 'onexit' INT
+onexit() {
+    echo
+    abort "用户手动结束升级"
+}
+
+replace_domain() {
+    local directory="$1"
+    local old_domain="$2"
+    local new_domain="$3"
+
+    # 使用sed命令替换文件中的域名
+	sed -i "s#$old_domain#$new_domain#g" $(grep -rl "$old_domain" "$directory")
+    info "域名已替换为: $new_domain"
+}
+
+get_env_var() {
+    local var_name="$1"
+    local env_file=".env"
+    
+    if [ -f "$env_file" ]; then
+        # 使用grep查找匹配的行，然后用awk提取等号右边的部分
+        value=$(grep "^$var_name=" "$env_file" | awk -F '=' '{print $2}' | xargs)
+        export "$var_name=${value:-http://172.23.0.3:5707/}"
+    fi
+}
+
+# CPU ssse3 指令集检查
+support_ssse3=1
+lscpu | grep ssse3 >/dev/null 2>&1
+if [ $? -ne "0" ]; then
+    echo "not found info in lscpu"
+    support_ssse3=0
+fi
+
+cat /proc/cpuinfo | grep ssse3 >/dev/null 2>&1
+if [ $support_ssse3 -eq "0" -a $? -ne "0" ]; then
+    abort "hipy需要运行在支持 ssse3 指令集的 CPU 上，虚拟机请自行配置开启 CPU ssse3 指令集支持"
+fi
+
+if [ -z "$BASH" ]; then
+    abort "请用 bash 执行本脚本, 请参考最新的官方技术文档"
+fi
+
+if [ ! -t 0 ]; then
+    abort "STDIN 不是标准的输入设备, 请参考最新的官方技术文档"
+fi
+
+if [ "$#" -ne "0" ]; then
+    abort "当前脚本无需任何参数, 请参考最新的官方技术文档"
+fi
+
+if [ "$EUID" -ne "0" ]; then
+    abort "请以 root 权限运行"
+fi
+info "脚本调用方式确认正常"
+
+if [ -z $(command_exists docker) ]; then
+    warning "缺少 Docker 环境"
+    if confirm "是否需要自动安装 Docker"; then
+        curl -sSLk https://get.docker.com/ | bash
+        if [ $? -ne "0" ]; then
+            abort "Docker 安装失败"
+        fi
+        info "Docker 安装完成"
+    else
+        abort "中止安装"
+    fi
+fi
+info "发现 Docker 环境: '$(command -v docker)'"
+
+docker version >/dev/null 2>&1
+if [ $? -ne "0" ]; then
+    abort "Docker 服务工作异常"
+fi
+info "Docker 工作状态正常"
+
+compose_command="docker compose"
+if $compose_command version; then
+    info "发现 Docker Compose Plugin"
+else
+    warning "未发现 Docker Compose Plugin"
+    compose_command="docker-compose"
+    if [ -z $(command_exists "docker-compose") ]; then
+        warning "未发现 docker-compose 组件"
+        if confirm "是否需要自动安装 Docker Compose Plugin"; then
+            curl -sSLk https://get.docker.com/ | bash
+            if [ $? -ne "0" ]; then
+                abort "Docker Compose Plugin 安装失败"
+            fi
+            info "Docker Compose Plugin 安装完成"
+            compose_command="docker compose"
+        else
+            abort "中止安装"
+        fi
+    else
+        info "发现 docker-compose 组件: '$(command -v docker-compose)'"
+    fi
+fi
+
+container_id=$(docker ps -n 1 --filter name=.*hipy.* --format '{{.ID}}')
+hipy_path=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' $container_id)
+
+while [ -z "$hipy_path" ]; do
+    echo -e -n "\033[34m[Hipy] 未发现正在运行的hipy，请输入hipy安装路径 (留空则为 '$(pwd)'): \033[0m"
+    read input_path
+    [[ -z "$input_path" ]] && input_path=$(pwd)
+
+    if [[ ! $input_path == /* ]]; then
+        warning "'$input_path' 不是合法的绝对路径"
+        continue
+    fi
+
+    hipy_path=$input_path
+done
+
+cd "$hipy_path"
+
+compose_name=$(ls docker-compose.yaml compose.yaml 2>/dev/null)
+compose_path=$hipy_path/$compose_name
+
+if [ -f "$compose_path" ]; then
+    info "发现位于 '$hipy_path' 的hipy环境"
+else
+    abort "没有发现位于 $hipy_path 的hipy环境"
+fi
+
+mv $compose_name $compose_name.old
+
+curl "https://zy.catni.cn/release/latest/compose.yaml" -sSLk -o compose.yaml
+
+if [ $? -ne "0" ]; then
+    abort "下载 compose.yaml 脚本失败"
+fi
+info "下载 compose.yaml 脚本成功"
+
+grep "HIPY_DIR" ".env" >/dev/null || echo "HIPY_DIR=$(pwd)" >>".env"
+grep "FASTAPI_PORT" ".env" >/dev/null || echo "FASTAPI_PORT=5707" >>".env"
+grep "VUE_PORT" ".env" >/dev/null || echo "VUE_PORT=8707" >>".env"
+grep "SNIFFER_PORT" ".env" >/dev/null || echo "SNIFFER_PORT=5708" >>".env"
+grep "POSTGRES_PASSWORD" ".env" >/dev/null || echo "POSTGRES_PASSWORD=$(LC_ALL=C tr -dc A-Za-z0-9 </dev/urandom | head -c 32)" >>".env"
+grep "REDIS_PASSWORD" ".env" >/dev/null || echo "REDIS_PASSWORD=$(LC_ALL=C tr -dc A-Za-z0-9 </dev/urandom | head -c 32)" >>".env"
+grep "SUBNET_PREFIX" ".env" >/dev/null || echo "SUBNET_PREFIX=172.23.0" >>".env"
+grep "API_DOMAIN" ".env" >/dev/null || echo "API_DOMAIN=http://172.23.0.3:5707/" >>".env"
+info "升级 .env 脚本成功"
+
+rm -rf hipyTmp resources/fastapi resources/sniffer resources/vue
+mkdir -p hipyTmp
+if [ $? -ne "0" ]; then
+    abort "创建 hipyTmp 临时目录失败"
+fi
+info "创建 hipyTmp 临时目录成功"
+
+info "即将开始拉取 sniffer 最新代码"
+curl "https://521github.com/hjdhnx/hipy-sniffer/archive/refs/heads/main.zip" -sSLk -o ./hipyTmp/sniffer.zip
+unzip -q ./hipyTmp/sniffer.zip -d ./hipyTmp/sniffer
+#arch=$(uname -m)
+#if [[ $arch == *"arm"* ]]; then
+	sed -i 's/"USE_CHROME": true,/"USE_CHROME": false,/g' ./hipyTmp/sniffer/hipy-sniffer-main/quart_config.json
+#fi
+mkdir -p resources/sniffer
+mv ./hipyTmp/sniffer/hipy-sniffer-main/* ./resources/sniffer
+touch "./resources/sniffer/nohup.out"
+
+info "即将开始拉取 server 最新代码"
+curl "https://521github.com/hjdhnx/hipy-server/archive/refs/heads/master.zip" -sSLk -o ./hipyTmp/server.zip
+unzip -q ./hipyTmp/server.zip -d ./hipyTmp/server
+mkdir -p resources/fastapi
+mv ./hipyTmp/server/hipy-server-master/app/* ./resources/fastapi
+curl "https://zy.catni.cn/release/latest/.env" -sSLk -o ./resources/fastapi/configs/.env
+
+info "即将开始拉取 vue 最新代码"
+curl "https://zy.catni.cn/release/latest/vue.zip" -sSLk -o ./hipyTmp/vue.zip
+unzip -q ./hipyTmp/vue.zip -d ./hipyTmp/vue
+mkdir -p resources/vue
+mv ./hipyTmp/vue/* resources/vue/
+get_env_var "API_DOMAIN"
+replace_domain "./resources/vue" "http://172.23.0.3:5707/" "$API_DOMAIN"
+
+info "即将开始重启 Docker 容器"
+
+$compose_command down --remove-orphans && $compose_command up -d
+if [ $? -ne "0" ]; then
+    abort "重启 Docker 容器失败"
+fi
+
+qrcode
+
+check_container_health hipy-pg
+check_container_health hipy-fastapi
+
+info "hipy升级成功"
+
+warning "安装成功, 请访问以下地址访问控制台"
+warning "http://0.0.0.0:8707"
+warning "如需域名访问, 请自行使用 nginx 反向代理"
+```
+:::
+
+![一键升级](/hipy/hipy-upgrade.png)
+
+## 5. 手动修改通讯地址
+
+### 5.1. 方法1
+
+```bash
+[1] cd 安装目录 # 默认安装路径: /data/hipy/
+[2] cat .env # 查看当前API_DOMAIN域名
+[3] old_domain=上一条命令查看的API_DOMAIN域名 # =前后不要空格
+[4] new_domain=新的通讯地址 # =前后不要空格，必须以'http://'或'https://'开头，并以'/'结尾
+[5] sed -i "s#$old_domain#$new_domain#g" $(grep -rl "$old_domain" "./resources/vue") # 修改vue目录下所有通讯字段
+[6] sed -i "s#^API_DOMAIN=.*\$#API_DOMAIN=$new_domain#" ".env" # 修改.envAPI_DOMAIN字段 
+[7] docker-compose restart # 重启容器 有些机器可能是 docker compose restart
+```
+
+### 5.2. 方法2
+
+```bash
+[1] cd 安装目录 # 默认安装路径: /data/hipy/
+[2] vi .env API_DOMAIN字段 # 必须以'http://'或'https://'开头，并以'/'
+[3] bash -c "$(curl -fsSLk https://zy.catni.cn/release/latest/upgrade.sh)" # 执行一键升级脚本
+```
+
+## 6. 反向代理
+
+如需映射域名代理查看此章节
+
+:::info 代理地址说明
+如下均是默认端口，如自行修改请修改对应端口
+
+前端: http协议 127.0.0.1:8707
+
+后端: http协议 127.0.0.1:5707
+
+嗅探器: http协议 127.0.0.1:5708
+:::
+
+### 6.1. 1Panel
+
+> 网站 -> 网站 -> 创建网站 -> 反向代理 -> 主域名[代理域名]|代理地址 -> 确认
+
+::: details 点我查看nginx内容，便于手动配置
+```nginx
+location ^~ / {
+    proxy_pass http://127.0.0.1:8707; 
+    proxy_set_header Host $host; 
+    proxy_set_header X-Real-IP $remote_addr; 
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; 
+    proxy_set_header REMOTE-HOST $remote_addr; 
+    proxy_set_header Upgrade $http_upgrade; 
+    proxy_set_header Connection "upgrade"; 
+    proxy_set_header X-Forwarded-Proto $scheme; 
+    proxy_http_version 1.1; 
+    add_header X-Cache $upstream_cache_status; 
+    add_header Cache-Control no-cache; 
+}
+```
+:::
+
+![代理](/hipy/hipy-proxy-1panel.png)
+
+### 6.2. 宝塔
+
+> 网站 -> PHP项目 -> 添加站点 -> 域名|php版本[纯静态] -> 确定 -> 创建的站点 -> 反向代理 -> 添加反向代理 -> 开启代理|代理名称[随意]|目标 URL|发送域名[$host] -> 确定
+
+::: details 点我查看nginx内容，便于手动配置
+```nginx
+
+#PROXY-START/
+
+location ^~ /
+{
+    proxy_pass http://127.0.0.1:8707;
+    proxy_set_header Host 127.0.0.1;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header REMOTE-HOST $remote_addr;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_http_version 1.1;
+    # proxy_hide_header Upgrade;
+
+    add_header X-Cache $upstream_cache_status;
+    #Set Nginx Cache
+
+    set $static_fileHPQ3IV8j 0;
+    if ( $uri ~* "\.(gif|png|jpg|css|js|woff|woff2)$" )
+    {
+        set $static_fileHPQ3IV8j 1;
+        expires 1m;
+    }
+    if ( $static_fileHPQ3IV8j = 0 )
+    {
+        add_header Cache-Control no-cache;
+    }
+}
+#PROXY-END/
+```
+:::
+
+![代理](/hipy/hipy-proxy-bt-1.png)
+![代理](/hipy/hipy-proxy-bt-2.png)
+
+## 7. 常见问题
+
+由于每人机器性能和架构以及脚本兼容性不一样，可能会出现部分问题。
+
+### 7.1. 安装报错
+
+为了更好的体验脚本做了限制, 一般不支持主流命令的都是一般为小型洋垃圾cpu或者为小众服务器操作系统。
+
+```bash
+如下安装脚本为例|升级脚本同理
+
+# 不支持ssee3指令集
+[1]下载脚本 `wget https://zy.catni.cn/release/latest/setup.sh`
+[2]修改脚本 `vi setup.sh`
+    注释如下代码
+    # CPU ssse3 指令集检查
+    # support_ssse3=1
+    # lscpu | grep ssse3 >/dev/null 2>&1
+    # if [ $? -ne "0" ]; then
+    #     echo "not found info in lscpu"
+    #     support_ssse3=0
+    # fi
+
+    # cat /proc/cpuinfo | grep ssse3 >/dev/null 2>&1
+    # if [ $support_ssse3 -eq "0" -a $? -ne "0" ]; then
+    #     abort "hipy需要运行在支持 ssse3 指令集的 CPU 上，虚拟机请自行配置开启 CPU ssse3 指令集支持"
+    # fi
+[3]bash setup.sh
+
+# 不支持docker compose
+按照docker-compose v1 版本, 注意每个操作系统服务目录不一致, 这里不赘述, 自行查询操作系统路径, 如下为大多操作系统做法
+[1] 下载并按照 `sudo curl -L https://github.com/docker/compose/releases/download/v2.21.0/docker-compose-`uname -s`-`uname -m` -o /usr/local/bin/docker-compose`
+[2] 赋予执行权限 `sudo chmod +x /usr/local/bin/docker-compose`
+[3] 重新运行脚本
+
+# 不支持定时任务写入
+注释掉定时任务写入
+# CRON_COMMAND="*/30 * * * * docker restart hipy-sniffer"
+# (crontab -l ; echo "$CRON_COMMAND") | crontab -
+```
+
+### 7.2. 首次登录提示账号密码错误
+
+```bash
+执行如下命令
+docker exec hipy-fastapi python3 initial_data.py
+```
+
+### 7.3. 首次登录提示请求超时: timeout of 5000ms exceeded
+
+多数为对自己机器ip不了解，导致设置前后端通讯地址设置错误从而不通。
+
+参考篇章[手动修改通讯地址](hipy-build.html#_5-手动修改通讯地址)
+
+### 7.4. 嗅探器激活失败
+
+```bash
+执行如下命令
+curl http://127.0.0.1:5708/active
+```
+
+### 7.5. hipy-fastapi容器无限重启[172.32.0.4:5432密码错误]
+
+> 生成的密码兼容性问题
+
+- 方法一: 重新搭建
+- 方法二: 停止docker编排文件, 手动修改.env的POSTGRES_PASSWORD字段密码, 删除resources/postgres/文件夹, 重启docker编排文件
+
+### 7.6. 执行升级脚本提示找不到.env
+
+- docker容器没有启动, 在安装目录下执行`docker-compose up -d`或者`docker compose up -d`自行分辨`docker-compose`版本
+- 不是使用一键脚本安装, 卸载原有的, 使用一键脚本安装
+
+### 7.7. 在线预览用不了
+
+最新版本已解决, 自行更新。
+
+同时数据源key必须是`hipy_t4`或`drpy_t4`开头.
+
+
+### 7.8. 替换嗅探容器chrome
+
+一键脚本安装的均是Chromium。
+
+x86_64架构支持Chrome浏览器, arm架构不支持Chrome只能用Chromium。
+
+```bash
+[1] docker exec -it hipy-sniffer bash # 进入容器
+[2] apt update # 更新源
+[3] wget -O google-chrome-104.deb -c https://www.slimjet.com/chrome/download-chrome.php?file=files%2F104.0.5112.102%2Fgoogle-chrome-stable_current_amd64.deb # 下载deb包
+[4] dpkg -i google-chrome-104.deb # 安装deb包
+[5] google-chrome --version # 查看版本 Google Chrome 104.0.5112.101
+[6] vi quart_config.json 修改USE_CHROME参数改为true
+[7] exit # 退出容器
+[8] docker restart hipy-sniffer # 重启容器
+```
+
+### 7.9. sniifer容器启用显示不支持限制内容 [Your kernel does not support swap limit capabilities or the cgroup is not mounted. Memory limited without swap.]
+
+![内存限制报错](/hipy/ubuntu-error-swap-1.png)
+
+Ubuntu内核层未开启swap限制, 开启方式如下(Centos自行百度相关命令)
+
+```bash
+echo 'GRUB_CMDLINE_LINUX="cgroup_enable=memory swapaccount=1"' >> /etc/default/grub # 添加配置
+update-grub # 重新生成grub
+reboot # 重启生效
+```
+![内存限制解决](/hipy/ubuntu-resove-swap-1.png)
+
+### 7.10. wsl2网络问题 [wsl2 curl内容正常，同时wsl2和宿主机获取ip是同一个，宿主机上无法访问]
+
+win10: [点我查看文档](https://github.com/HobaiRiku/wsl2-auto-portproxy)
+
+win11: [点我查看文档](https://blog.csdn.net/qq_43283565/article/details/137374497)
+
+### 7.11. docker编排问题 [有时候的指令是`docker-compose`，有时候是`docker compose`]
+
+[官方文档](https://docs.docker.com/compose/install/linux/)提及: Compose分为V1和V2版本，安装方式分独立安装和插件安装。
+
+|    | V1   | V2    |
+|--------|--------|----------|
+| standalone（独立式安装）  | docker-compose  | docker-compose |
+| plugin（插件式安装）  |  没有安装成功   | docker compose   |
+
+`docker compose`较新项目, 用于将`compose`与`docker`项目的其余部分一起迁移到 Go, [`docker/composev2`]存储库的分支。
+
+`docker-compose`最初python项目, [`docker-composedocker/compose repo 的 v1`]现已被弃用，开发已转移到 v2。
+
+## 8. 其他
+
+- [ ] Linux基础: [点我查看鸟哥私房菜](https://linux.vbird.org/)
+- [ ] Docker基础: [点我查看文档](https://www.cnblogs.com/jojoword/p/11078525.html)
+- [x] **有偿提供搭建问题解答**
+- [x] **不看文档直接拉黑**
