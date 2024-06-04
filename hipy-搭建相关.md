@@ -4,13 +4,11 @@
 
 如下一键脚本仅支持 Linux 环境下执行，不支持手机~_~
 
-:::info hipy涉及相关项目信息
-前端: https://github.com/hjdhnx/hipy-ui
+> hipy涉及相关项目信息
 
-后端: https://github.com/hjdhnx/hipy-server
-
-嗅探器: https://github.com/hjdhnx/hipy-sniffer
-:::
+- 前端: https://github.com/hjdhnximages/hipy-ui
+- 后端: https://github.com/hjdhnximages/hipy-server
+- 嗅探器: https://github.com/hjdhnximages/hipy-sniffer
 
 ## 1. 服务器推荐
 
@@ -18,13 +16,13 @@
 
 > [点我前往购买](https://cloud.tencent.com/act/cps/redirect?redirect=5990&cps_key=712918d588b7c6ff89505b809214ecd8&from=console)2核2G4M云服务器新老同享99元/年，续费同价。
 
-![腾讯云](/ad/tencent.png)
+![腾讯云](images/ad/tencent.png)
 
 ### 1.2 阿里云
 
 > [点我前往购买](https://www.aliyun.com/daily-act/ecs/activity_selection?source=5176.11533457&userCode=hlco4dmi)免费试用，上云必买必续新老同享99元/年。
 
-![阿里云](/ad/aliyun.png)
+![阿里云](images/ad/aliyun.png)
 
 ## 2. 默认账号密码
 
@@ -39,13 +37,15 @@
 
 耐心等待安装过程完成，实测1MB带宽2h2g机器全过程需20分钟
 
-> 中途退出安装请删除安装目录后重新运行脚本[默认路径: /data/hipy]
+> 中途退出安装请删除安装目录后重新运行脚本[默认路径: /dataimages/hipy]
 
 ```bash
 bash -c "$(curl -fsSLk https://zy.catni.cn/release/latest/setup.sh)"
 ```
 
-::: details 点我查看脚本内容，便于代码审计
+<details>
+<summary>点我查看脚本内容，便于代码审计</summary>
+
 ```bash
 #!/bin/bash
 
@@ -368,9 +368,10 @@ warning "安装成功, 请访问以下地址访问控制台"
 warning "http://0.0.0.0:8707"
 warning "如需域名访问, 请自行使用 nginx 反向代理"
 ```
-:::
 
-![一键搭建](/hipy/hipy-build.png)
+</details>
+
+![一键搭建](images/hipy/hipy-build.png)
 
 ## 4. 一键升级脚本
 
@@ -382,7 +383,9 @@ warning "如需域名访问, 请自行使用 nginx 反向代理"
 bash -c "$(curl -fsSLk https://zy.catni.cn/release/latest/upgrade.sh)"
 ```
 
-::: details 点我查看脚本内容，便于代码审计
+<details>
+<summary>点我查看脚本内容，便于代码审计</summary>
+
 ```bash
 #! /bin/bash
 
@@ -681,9 +684,10 @@ warning "安装成功, 请访问以下地址访问控制台"
 warning "http://0.0.0.0:8707"
 warning "如需域名访问, 请自行使用 nginx 反向代理"
 ```
-:::
 
-![一键升级](/hipy/hipy-upgrade.png)
+</details>
+
+![一键升级](images/hipy/hipy-upgrade.png)
 
 ## 5. 手动修改通讯地址
 
@@ -711,21 +715,21 @@ warning "如需域名访问, 请自行使用 nginx 反向代理"
 
 如需映射域名代理查看此章节
 
-:::info 代理地址说明
+> 代理地址说明
+
 如下均是默认端口，如自行修改请修改对应端口
 
-前端: http协议 127.0.0.1:8707
-
-后端: http协议 127.0.0.1:5707
-
-嗅探器: http协议 127.0.0.1:5708
-:::
+- 前端: http协议 127.0.0.1:8707
+- 后端: http协议 127.0.0.1:5707
+- 嗅探器: http协议 127.0.0.1:5708
 
 ### 6.1. 1Panel
 
 > 网站 -> 网站 -> 创建网站 -> 反向代理 -> 主域名[代理域名]|代理地址 -> 确认
 
-::: details 点我查看nginx内容，便于手动配置
+<details>
+<summary>点我查看nginx内容，便于手动配置</summary>
+
 ```nginx
 location ^~ / {
     proxy_pass http://127.0.0.1:8707; 
@@ -741,15 +745,18 @@ location ^~ / {
     add_header Cache-Control no-cache; 
 }
 ```
-:::
 
-![代理](/hipy/hipy-proxy-1panel.png)
+</details>
+
+![代理](images/hipy/hipy-proxy-1panel.png)
 
 ### 6.2. 宝塔
 
 > 网站 -> PHP项目 -> 添加站点 -> 域名|php版本[纯静态] -> 确定 -> 创建的站点 -> 反向代理 -> 添加反向代理 -> 开启代理|代理名称[随意]|目标 URL|发送域名[$host] -> 确定
 
-::: details 点我查看nginx内容，便于手动配置
+<details>
+<summary>点我查看nginx内容，便于手动配置</summary>
+
 ```nginx
 
 #PROXY-START/
@@ -782,10 +789,11 @@ location ^~ /
 }
 #PROXY-END/
 ```
-:::
 
-![代理](/hipy/hipy-proxy-bt-1.png)
-![代理](/hipy/hipy-proxy-bt-2.png)
+</details>
+
+![代理](images/hipy/hipy-proxy-bt-1.png)
+![代理](images/hipy/hipy-proxy-bt-2.png)
 
 ## 7. 常见问题
 
@@ -886,7 +894,7 @@ x86_64架构支持Chrome浏览器, arm架构不支持Chrome只能用Chromium。
 
 ### 7.9. sniifer容器启用显示不支持限制内容 [Your kernel does not support swap limit capabilities or the cgroup is not mounted. Memory limited without swap.]
 
-![内存限制报错](/hipy/ubuntu-error-swap-1.png)
+![内存限制报错](images/hipy/ubuntu-error-swap-1.png)
 
 Ubuntu内核层未开启swap限制, 开启方式如下(Centos自行百度相关命令)
 
@@ -895,7 +903,7 @@ echo 'GRUB_CMDLINE_LINUX="cgroup_enable=memory swapaccount=1"' >> /etc/default/g
 update-grub # 重新生成grub
 reboot # 重启生效
 ```
-![内存限制解决](/hipy/ubuntu-resove-swap-1.png)
+![内存限制解决](images/hipy/ubuntu-resove-swap-1.png)
 
 ### 7.10. wsl2网络问题 [wsl2 curl内容正常，同时wsl2和宿主机获取ip是同一个，宿主机上无法访问]
 
