@@ -12,17 +12,11 @@
 
 ## 1. 服务器推荐
 
-### 1.1 腾讯云
+如果你还没有服务器，欢迎通过以下优惠链接选购。
 
-> [点我前往购买](https://cloud.tencent.com/act/cps/redirect?redirect=5990&cps_key=712918d588b7c6ff89505b809214ecd8&from=console)2核2G4M云服务器新老同享99元/年，续费同价。
-
-![腾讯云](images/ad/tencent.png)
-
-### 1.2 阿里云
-
-> [点我前往购买](https://www.aliyun.com/daily-act/ecs/activity_selection?source=5176.11533457&userCode=hlco4dmi)免费试用，上云必买必续新老同享99元/年。
-
-![阿里云](images/ad/aliyun.png)
+1. 阿里云：[阿里云服务器0元试用，首购低至0.9元/月起](https://www.aliyun.com/daily-act/ecs/activity_selection?userCode=hlco4dmi)，更多云产品优惠请点击[此链接](https://www.aliyun.com/minisite/goods?userCode=hlco4dmi)；
+2. 腾讯云：[腾讯云2核2G3M云服务器7.92元/月起](https://curl.qcloud.com/jogYnC7h)，2000元代金券免费领，更多云产品优惠请点击[此链接](https://curl.qcloud.com/1JcRxEfV)；
+3. 京东云：[京东云2核2G3M云服务器首年仅50元](https://3.cn/20Z-Xyf4)；
 
 ## 2. 默认账号密码
 
@@ -923,6 +917,105 @@ win11: [点我查看文档](https://blog.csdn.net/qq_43283565/article/details/13
 `docker compose`较新项目, 用于将`compose`与`docker`项目的其余部分一起迁移到 Go, [`docker/composev2`]存储库的分支。
 
 `docker-compose`最初python项目, [`docker-composedocker/compose repo 的 v1`]现已被弃用，开发已转移到 v2。
+
+
+### 7.12. 手动安装 docker
+
+运行如下脚本，根据提示选择即可安装docker
+
+```bash
+bash <(curl -sSL https://linuxmirrors.cn/docker.sh)
+```
+
+### 7.13. 手动搭建 docker hub
+
+政策原因，导致无法直接拉取镜像
+
+1. [基于Cloudflare Workers 搭建 Docker Hub 镜像加速](https://www.jcebing.com/archives/ji-yu-cloudflare-workers-da-jian-docker-hub-jing-xiang-jia-su)
+2. [public-image-mirror(自建crproxy方法)](https://github.com/DaoCloud/crproxy/tree/master/examples/default)
+3. [image-mirror(github actions 方法)](https://github.com/imdingtalk/image-mirror)
+4. [渡渡鸟的容器镜像小站](https://docker.aityp.com/)
+5. docker proxy
+
+    3.1. 方法一
+
+    ```bash
+    # 如下代理信息尖括号<>中的内容需要替换为自己的代理服务器信息
+
+    [1] mkdir -p  /etc/systemd/system/docker.service.d/
+    [2] cat <<EOF >  /etc/systemd/system/docker.service.d/http-proxy.conf
+        [Service]
+        # 新增环境变量提供代理服务器信息
+        Environment="HTTP_PROXY=http://<user>:<password>@<domain>:<port>"
+        Environment="HTTPS_PROXY=http://<user>:<password>@<domain>:<port>"
+        # 如果使用了国内镜像源可以配置镜像服务器不使用代理
+        Environment="NO_PROXY=localhost,127.0.0.1,.coding.net,.tencentyun.com,.myqcloud.com,harbor.bsgchina.com"
+        EOF
+    [3] systemctl daemon-reload && systemctl restart docker
+    ```
+
+    3.2. 方法二
+
+    ```bash
+    # 如下代理信息尖括号<>中的内容需要替换为自己的代理服务器信息
+
+    [1] vi /etc/docker/daemon.json
+    {
+        "registry-mirrors": ["..."],
+        "proxies": {
+            "http-proxy": "http://<user>:<password>@<domain>:<port>",
+            "https-proxy": "http://<user>:<password>@<domain>:<port>",
+            "no-proxy": "<registry.domain>"
+        }
+    }
+    [2] systemctl daemon-reload && systemctl restart docker
+    ```
+6. 暂时还可用镜像地址
+
+    [小小的日记本镜像可用性检测](https://monitor.cloudyun.top/status/docker-hub), 涉及`https://hub.littlediary.com.cn`,`https://hub.littlediary.cn`,`https:/hub.cloudyun.top`
+
+    ```bash
+    [1] vi /etc/docker/daemon.json # 配置如下信息
+    {
+        "registry-mirrors": [
+            "https://mirror.ccs.tencentyun.com",
+            "https://registry.cn-hangzhou.aliyuncs.com",
+            "https://docker.m.daocloud.io", # 限速限流
+            "https://docker.1panel.live",
+            "https://hub.littlediary.com.cn", # 三网优化无限制
+            "https://hub.littlediary.cn", # 三网优化
+            "https:/hub.cloudyun.top", # 移动部分优化
+            "https://dockerhub.timeweb.cloud",
+            "https://huecker.io"
+        ]
+    }
+    [2] systemctl daemon-reload && systemctl restart docker
+    ```
+
+### 7.14. hipy-fastapi容器缺少git环境解决办法
+
+由于政策原因重新build上传变得困难，请各位同学使用如下命令安装。最新安装和升级脚本中均已内置安装缺失依赖。
+
+```bash
+docker exec hipy-fastapi apt install git -y > /dev/null 2>&1
+```
+
+### 7.15. 关于 github 数据拉取失败
+
+默认采用了镜像站拉取，如失败，请自行更换脚本中镜像站或者源github地址
+
+常见镜像站
+1. https://github.com
+2. https://521github.com
+3. https://kkgithub.com
+4. https://github.hscsec.cn
+5. https://git.homegu.com
+6. https://gitclone.com
+7. https://github.ur1.fun
+
+hosts推荐
+1. [Fetch GitHub Hosts](https://hosts.gitcdn.top)
+2. [湖中剑](https://gitlab.com/ineo6/hosts/-/raw/master/hosts)
 
 ## 8. 其他
 
