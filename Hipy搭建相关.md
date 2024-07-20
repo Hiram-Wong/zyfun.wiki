@@ -6,9 +6,9 @@
 
 > hipy涉及相关项目信息
 
-- 前端: https://github.com/hjdhnximages/hipy-ui
-- 后端: https://github.com/hjdhnximages/hipy-server
-- 嗅探器: https://github.com/hjdhnximages/hipy-sniffer
+- 前端: https://github.com/hjdhnx/hipy-ui
+- 后端: https://github.com/hjdhnx/hipy-server
+- 嗅探器: https://github.com/hjdhnx/hipy-sniffer
 
 ## 1. 服务器推荐
 
