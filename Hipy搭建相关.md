@@ -978,10 +978,12 @@ bash <(curl -sSL https://linuxmirrors.cn/docker.sh)
     [1] vi /etc/docker/daemon.json # 配置如下信息
     {
         "registry-mirrors": [
-            "https://mirror.ccs.tencentyun.com",
-            "https://registry.cn-hangzhou.aliyuncs.com",
+            "https://dockerpull.com",
+            "https://dockerproxy.cn",
             "https://docker.m.daocloud.io", # 限速限流
             "https://docker.1panel.live",
+            "https://mirror.ccs.tencentyun.com",
+            "https://registry.cn-hangzhou.aliyuncs.com",
             "https://hub.littlediary.com.cn", # 三网优化无限制
             "https://hub.littlediary.cn", # 三网优化
             "https:/hub.cloudyun.top", # 移动部分优化
@@ -1012,6 +1014,7 @@ docker exec hipy-fastapi apt install git -y > /dev/null 2>&1
 5. https://git.homegu.com
 6. https://gitclone.com
 7. https://github.ur1.fun
+8. https://ghproxy.cn
 
 hosts推荐
 1. [Fetch GitHub Hosts](https://hosts.gitcdn.top)
